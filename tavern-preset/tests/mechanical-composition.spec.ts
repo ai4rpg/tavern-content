@@ -14,6 +14,21 @@ const fixtures = {
   '.cardrc.json': JSON.stringify({ projects: { Demo: { state_file: 'cards/Demo/state.json' } } }),
   'cards/Demo/创作规划.yaml': 'entries:\n  - name: entry\n    type: 角色\n    path: 世界书/角色/entry.yaml\nfirst_messages:\n  - output_path: 开场白/0.txt\n',
 }
+const patchFixtures = {
+  '.cardrc.json': JSON.stringify({ projects: { Demo: { state_file: 'cards/Demo/state.json' } } }),
+  'cards/Demo/创作规划.yaml': 'entries:\n  - name: entry\n    type: 角色\n    path: 世界书/角色/entry.yaml\n  - name: second\n    type: 角色\n    path: 世界书/角色/second.yaml\nfirst_messages:\n  - output_path: 开场白/0.txt\n',
+  'cards/Demo/世界书/角色/entry.yaml': '描述: 她走开了。\n',
+  'cards/Demo/世界书/角色/second.yaml': '描述: 她笑了。\n',
+}
+function patchText(changes: readonly { path: string; old: string; new: string }[]): string {
+  return [
+    '*** Begin Patch',
+    ...changes.flatMap(change => [
+      `*** Update File: ${change.path}`, '@@', `-${change.old}`, `+${change.new}`,
+    ]),
+    '*** End Patch',
+  ].join('\n')
+}
 let counter = 0
 function toolResponse(name: string, args: object): StreamChunk[] {
   const id = ToolCallId(`mechanical-${++counter}`)
@@ -96,6 +111,67 @@ describe('automatic mechanical feedback in the generated preset', () => {
     const result = events.find(event => event.type === 'tool/result')
     expect(result?.type === 'tool/result' && result.data.message.isError).not.toBe(true)
     expect(events.filter(event => event.type === 'user/message' && event.data.source.kind === 'tavern-mechanical-check')).toHaveLength(1)
+  })
+
+  it('returns a real report after an apply_patch edit and keeps the saved patch successful', { timeout: 60_000 }, async () => {
+    const composition = await loadComposition(patchFixtures)
+    compositions.push(composition)
+    const { agent } = await startAgent(composition.ctx, 'mechanical-patch', composition.root)
+    composition.adapter.respond(toolResponse('apply_patch', {
+      input: patchText([{ path: 'cards/Demo/世界书/角色/entry.yaml', old: '描述: 她走开了。', new: '描述: 她似乎走开了。' }]),
+    }))
+    composition.adapter.respond(textResponse('will fix'))
+    await runTurn(composition.ctx, agent, 'Patch the planned entry.')
+    expect(composition.fs.files.get(join(composition.root, 'cards/Demo/世界书/角色/entry.yaml'))).toContain('似乎')
+    const request = requestText(composition.adapter.requests.at(-1)!)
+    expect(request).toContain('机械检查有命中')
+    expect(request).toContain('模糊词')
+    expect(request.match(/机械检查 \[checked\]/g)).toHaveLength(1)
+    expect(requestTools(composition.adapter.requests[0]!)).toContain('apply_patch')
+    assertReportOrder(await storedEvents(composition, agent.id), 1)
+  })
+
+  it('aggregates a multi-file apply_patch into one batch report and rechecks repaired files', { timeout: 60_000 }, async () => {
+    const composition = await loadComposition(patchFixtures)
+    compositions.push(composition)
+    const { agent } = await startAgent(composition.ctx, 'mechanical-patch-batch', composition.root)
+    const entry = 'cards/Demo/世界书/角色/entry.yaml'
+    const second = 'cards/Demo/世界书/角色/second.yaml'
+    composition.adapter.respond(toolResponse('apply_patch', {
+      input: patchText([
+        { path: entry, old: '描述: 她走开了。', new: '描述: 她似乎走开了。' },
+        { path: second, old: '描述: 她笑了。', new: '描述: 她似乎笑了。' },
+      ]),
+    }))
+    composition.adapter.respond(textResponse('will fix both'))
+    await runTurn(composition.ctx, agent, 'Patch both planned entries.')
+    expect(composition.fs.files.get(join(composition.root, entry))).toContain('似乎')
+    expect(composition.fs.files.get(join(composition.root, second))).toContain('似乎')
+    const next = requestText(composition.adapter.requests.at(-1)!)
+    expect(next).toContain('机械检查（2 份')
+    expect(next.match(/机械检查 \[flagged\]/g)).toHaveLength(2)
+    expect(next).toContain('entry.yaml')
+    expect(next).toContain('second.yaml')
+    expect(next).not.toContain('机械项零命中')
+    const events = await storedEvents(composition, agent.id)
+    expect(events.filter(event => event.type === 'user/message'
+      && event.data.source.kind === 'tavern-mechanical-check')).toHaveLength(1)
+    assertReportOrder(events, 1)
+
+    composition.adapter.respond(toolResponse('apply_patch', {
+      input: patchText([
+        { path: entry, old: '描述: 她似乎走开了。', new: '描述: 她走开了。' },
+        { path: second, old: '描述: 她似乎笑了。', new: '描述: 她笑了。' },
+      ]),
+    }))
+    composition.adapter.respond(textResponse('fixed both'))
+    await runTurn(composition.ctx, agent, 'Fix both entries.')
+    const fixedRequest = composition.adapter.requests.at(-1)!
+    const latestReport = JSON.stringify(fixedRequest.messages.at(-1)!.content)
+    expect(latestReport).toContain('机械项零命中')
+    expect(latestReport).not.toContain('机械检查有命中')
+    expect(latestReport.match(/\[checked\] /g)).toHaveLength(2)
+    assertReportOrder(await storedEvents(composition, agent.id), 2)
   })
 
   it('does not leak mechanical hooks or reviewer tools into another preset', { timeout: 60_000 }, async () => {

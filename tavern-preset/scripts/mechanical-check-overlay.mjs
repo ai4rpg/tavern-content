@@ -35,12 +35,12 @@ export function mechanicalCheckModule(source) {
   return text
 }
 
-const fallback = '### 自动检查与手动兜底\n\n通过 `write` / `edit` 写入或修改已规划、已注册的条目与开场白后，工具会附带「机械检查」报告。按报告修正，规则允许的例外需说明理由；文件已落盘，检查命中不表示写入失败，也不会自动回滚或阻止注册、打包。报告只覆盖当次送检全文，不代替语义审稿。\n\n未收到报告、报告提示未完成，或经 bash / 外部编辑器修改时，才手动兜底：先调用 `skill` 取得 tavern-cards 的 `resourceBase.path`，再运行 `node <resourceBase.path>/scripts/mechanical-check.mjs <文件路径>`。不要为了触发检查而重复写入；读不到文件或检查未完成不能当作通过。\n\n`check-agent` 使用只读专用工具 `tavern_check({ paths: [...] })` 检查当前实际文件，再独立检查语义、适用范围和跨条目问题。不依赖主代理口述的「已通过」，也不重复手算脚本已给出的词表和断句指标；机器零命中不等于文字质量通过。\n\n'
+const fallback = '### 自动检查与手动兜底\n\n通过 `write` / `edit` / `apply_patch` 写入或修改已规划、已注册的条目与开场白后，工具会附带「机械检查」报告。按报告修正，规则允许的例外需说明理由；文件已落盘，检查命中不表示写入失败，也不会自动回滚或阻止注册、打包。报告只覆盖当次送检全文，不代替语义审稿。\n\n未收到报告、报告提示未完成，或经 bash / 外部编辑器修改时，才手动兜底：先调用 `skill` 取得 tavern-cards 的 `resourceBase.path`，再运行 `node <resourceBase.path>/scripts/mechanical-check.mjs <文件路径>`。不要为了触发检查而重复写入；读不到文件或检查未完成不能当作通过。\n\n`check-agent` 使用只读专用工具 `tavern_check({ paths: [...] })` 检查当前实际文件，再独立检查语义、适用范围和跨条目问题。不依赖主代理口述的「已通过」，也不重复手算脚本已给出的词表和断句指标；机器零命中不等于文字质量通过。\n\n'
 
 const docs = {
   'SKILL.md': [
     ['- **mechanical-check**：条目或开场白落盘后的机械自检，检查破折号、模糊词、否定转折、极端程度词、元叙事标记、`{{user}}` 宏，以及断句（短尾比例、单句分句数上限）。用法见 `references/composition.md` 步骤 7。',
-      '- **机械检查**：DSH 的 `write` / `edit` 后自动返回报告；未运行时才手动兜底。`check-agent` 通过只读 `tavern_check` 独立复查。流程与兜底见 `references/composition.md#自动检查与手动兜底`，判据见 `references/rules-check.md`。'],
+      '- **机械检查**：DSH 的 `write` / `edit` / `apply_patch` 后自动返回报告；未运行时才手动兜底。`check-agent` 通过只读 `tavern_check` 独立复查。流程与兜底见 `references/composition.md#自动检查与手动兜底`，判据见 `references/rules-check.md`。'],
   ],
   'references/composition.md': [
     ['7. **机械自检**：文件落盘后立即运行 `node scripts/mechanical-check.mjs {file}`（脚本位于本 skill 的 `scripts/` 目录，`{file}` 传条目文件路径），不通过就地修正后再进入步骤 8。脚本检查破折号、模糊词、否定转折、极端程度词、元叙事标记、`{{user}}` 宏，以及断句（短尾比例、单句分句数上限）。EJS 与酒馆宏不参与判定；含连续拉丁字母的行只作提示，人工排除合规术语。有硬违规或断句超阈值时退出码为 1。断句项命中「例外」（台词、紧张场景）时可保留，在自检记录里写明理由。',

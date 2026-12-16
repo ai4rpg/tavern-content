@@ -10,8 +10,8 @@ The install adds the declared `tavern-standard` preset — the official `standar
 
 ## Requirements
 
-- `dsh` `>=0.2.2-rc.3 <0.3.0-0` — an installed CLI, or a dsh source checkout where you run the launcher through `pnpm dsh …`. The package declares this through `engines.dsh`, which dsh checks before loading it. The profile composes `dsh-base` + `dsh-web-app`, which provide the session, tool, skill, subagent, token-meter, and session-projection services the preset's rows resolve from.
-- Node.js `>=24.9.0` and `pnpm` on `PATH`: `dsh plugin` forwards to pnpm (`npm install -g pnpm`, or enable corepack). The official desktop client is the exception — it installs through its own bundled pnpm and dsh, so it needs neither of them on this machine.
+- `dsh` `>=0.3.0-rc.2 <0.4.0-0` — an installed CLI, or a dsh source checkout where you run the launcher through `pnpm dsh …`. The package declares this through `engines.dsh`, which dsh checks before loading it. The profile composes `dsh-base` + `dsh-web-app`, which provide the session, tool, skill, subagent, token-meter, and session-projection services the preset's rows resolve from.
+- Node.js `>=24.22.3` and `pnpm` on `PATH`: `dsh plugin` forwards to pnpm (`npm install -g pnpm`, or enable corepack). The official desktop client is the exception — it installs through its own bundled pnpm and dsh, so it needs neither of them on this machine.
 - Network access to the npm registry — the first command pulls dsh's own dependency tree into the profile.
 - This preset package is **not an npm package**: install it from the preset folder in a cloned content repo (below), or from a tagged GitHub release tarball. Its tavern plugins arrive from npm as dependencies. The generated patch already embeds the four persona bodies; installation needs neither an upstream checkout nor a persona source package.
 - A model provider and API key, configured in the Web UI under **Settings → Providers** before the first session.
@@ -28,7 +28,7 @@ From a dsh source checkout, prefix the launcher: `pnpm dsh plugin --profile web 
 - `web` is the profile the Web UI boots; use another profile name if that is where you want the preset. A profile that does not exist yet is created from the shipped template on first use.
 - The command installs the package with pnpm, selects its bundle layer in `dsh.profile.bundles`, and resolves its dependencies into the profile. That resolution is what lets the preset's rows load (`@ai4rpg/dsh-stage-switch`, `@ai4rpg/dsh-tavern-stages`, the four `@deepseek-ai/dsh-tool-subagent` delegation rows, and the four child preset declarations) and what puts `tavern-cards-forge` (the CLI behind `tavern_forge`) where the tool finds it.
 - Adding the tavern plugins by hand is unnecessary; the preset package is the single install path.
-- When no `dsh` is on `PATH`, the repo-root `install.sh` / `install.ps1` falls back to `npx -y @deepseek-ai/dsh@0.2.2-rc.3`; if one is already installed, check `dsh --version` first, because an rc.1 host rejects this preset's `engines.dsh`.
+- When no `dsh` is on `PATH`, the repo-root `install.sh` / `install.ps1` falls back to `npx -y @deepseek-ai/dsh@0.3.0-rc.2`; if one is already installed, check `dsh --version` first, because an older host rejects this preset's `engines.dsh`.
 - To make the tavern preset the default for new sessions, set `agent-presets.default: tavern-standard` in `settings.yaml` or on the Web settings page; that is a user-side choice.
 
 ### Install from a GitHub release (no clone)
@@ -36,7 +36,7 @@ From a dsh source checkout, prefix the launcher: `pnpm dsh plugin --profile web 
 Every `tavern-preset-v*` tag publishes a release carrying the packed preset and its `.sha256`. Use the version you want:
 
 ```sh
-dsh plugin --profile web add https://github.com/ai4rpg/tavern-content/releases/download/tavern-preset-v0.3.0/ai4rpg-dsh-tavern-preset-0.3.0.tgz
+dsh plugin --profile web add https://github.com/ai4rpg/tavern-content/releases/download/tavern-preset-v0.4.0/ai4rpg-dsh-tavern-preset-0.4.0.tgz
 ```
 
 Verify the download against the `.sha256` asset if you need to. The install is pinned to that URL: to upgrade, run the command with the newer release URL. The desktop client accepts the same URL through its bundled `dsh`.
@@ -110,9 +110,9 @@ dsh web        # or: dsh --profile <name>
    - `tavern_forge` is in the model's tool list; the composer also offers `/tavern-forge` and `/tavern-pack`.
    - The `skill` tool catalog lists `tavern-design`, `tavern-cards`, and `tavern-ui`; loading one returns its body plus the base directory of its `references/` documents.
    - The four delegation tools are present: `check-agent`, `conversion-agent`, `first-message-agent`, `schema-agent`. They bind the official `spawn` provider and select the internal `tavern-child-*` presets; a call returns an activation receipt (the child's name), and the child's answer arrives as a completion notification. Wait for that notification before continuing with work that depends on it. Do not select a `Tavern child · *` preset for a user session.
-   - The child tool surfaces are narrow: `check-agent` has read/glob/grep/skill but no `write`/`edit`/shell; only `conversion-agent` has shell tools for its validation script.
+   - The child tool surfaces are narrow: `check-agent` has read/glob/grep/skill but no `write`/`edit`/`apply_patch`/shell; only `conversion-agent` has shell tools for its validation script.
    - The stage tab appears in the right sidebar and labels the stages in Chinese (`路由`, `设计`, `规划`, `内容`, `界面`); `/stage` and `goto_stage` still take the durable English names. In a session on another preset the tab shows an empty state.
-   - The `Current stage policy:` line appears in the runtime context once the session has a focused card project and the current stage's deliverable reads complete. That signal is file-based and observation-driven, so it stays silent on an empty workspace and for files written through `bash`: write project files with the tracked editor tools (`write` / `edit`).
+   - The `Current stage policy:` line appears in the runtime context once the session has a focused card project and the current stage's deliverable reads complete. That signal is file-based and observation-driven, so it stays silent on an empty workspace and for files written through `bash`: write project files with the tracked editor tools (`write` / `edit` / `apply_patch`).
 4. The stage flow is `route → design → planning → content → ui`; a full transition writes a handoff document to `<session workspace>/handoff/<session id>/<stage>.md`, while a light transition (below the configured `minHandoffTokens`) writes nothing.
 
 For a full regression pass (per-layer prompts from session isolation to the end-to-end workflow), see [testing-prompts.md](testing-prompts.md).
@@ -151,9 +151,9 @@ This removes the preset and its dependencies from the profile. Sessions that ran
 | No `goto_stage` or `tavern_forge` in a session | The session is not on `tavern-standard`. Check the session header and pick the tavern preset for a new session. |
 | The `skill` catalog does not list the tavern skills | Reinstall the package, then check that `node_modules/@ai4rpg/dsh-tavern-preset/skills/` holds the three directories the preset's `skill-filesystem` row points at. |
 | The four delegation tools are missing | Same first check as above (the session's preset); if the session is on `tavern-standard`, the tavern group failed to mount or the `spawn` provider is absent — read the diagnostic shown at session creation. |
-| A delegation call returns at once with an activation receipt (the child's name) | Expected: dsh 0.2.2 delegation is asynchronous. The final answer arrives in the parent's completion notification; wait for it instead of reading the tool result. |
+| A delegation call returns at once with an activation receipt (the child's name) | Expected: dsh delegation is asynchronous. The final answer arrives in the parent's completion notification; wait for it instead of reading the tool result. |
 | A child never picks up its persona or tools | Check that the delegation row names an existing `tavern-child-*` id in `agentPreset`; those ids are a resume contract, so do not rename them. |
-| `Current stage policy:` never appears | Expected on an empty workspace and after `bash`-only file writes: the signal needs tracked file observations. Write project files with `write` / `edit`. |
+| `Current stage policy:` never appears | Expected on an empty workspace and after `bash`-only file writes: the signal needs tracked file observations. Write project files with `write` / `edit` / `apply_patch`. |
 | The wrong review-dialog language | Set `language` on the preset's `stage-switch` row (`zh` shipped, `en` for English), as described above. |
 | An upgrade changed nothing | Open a NEW session (running sessions keep their revision), and remember that an edited preset is not merged — reinstall or re-apply. |
 | A former tavern session refuses to resume after removal | The preset id is a resume contract: reinstall the package to resume that session. |

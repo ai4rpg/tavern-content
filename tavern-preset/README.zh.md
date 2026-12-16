@@ -35,15 +35,15 @@ dsh plugin --profile <name> add file:<本检出的绝对路径>
 |---|---|
 | persona 行替换为 `persona.yml` | 只换写作向散文；机制沿用基座的（模板保持 `complete` 与 `includeRuntimeContext` 未设），所以 plan-mode 段与运行时上下文照常渲染。 |
 | `skill-filesystem` 行加 `customSkillDirs` | 一个按 loader 的 `baseUrl` 解析的 `!!js` 表达式指向本包自己的 `skills/` 目录，官方技能 catalog 因此暴露三个 tavern 技能。 |
-| 原生机械检查 | 写作者在 `write` / `edit` 后收到报告；只读审稿代理获得固定的 `tavern_check` 工具。两者共用技能内的规则，不增加注册／打包硬门禁。 |
+| 原生机械检查 | 写作者在 `write` / `edit` / `apply_patch` 后收到报告；只读审稿代理获得固定的 `tavern_check` 工具。两者共用技能内的规则，不增加注册／打包硬门禁。 |
 | 追加 `tavern` 组 | 一个 `cordis:group`，带 `isolate: { stage: true }`（`stage` 服务不得泄漏进根域）：stage-switch 行（config = 插件包的 `tavernCardsStageConfig` + `language: zh`）、tavern-stages 行，以及上游每个 `agents/*.md` 一行 `tool-subagent-*`。 |
 | 追加四个 `tavern-child-*` 预设 | 每个委派行通过 `agentPreset` 选中其中一个；子预设的 persona 就是该代理正文，插件列表是该代理收窄后的工具集（不含 stage、委派与规划行）。 |
 
 检查流程与手动兜底见技能的 [composition 参考](skills/tavern-cards/references/composition.md#自动检查与手动兜底)。此集成需要插件的 `mechanical-check` 入口；只构建本地插件并不会更新已安装的 profile。
 
-组的委派行与子预设一起从经校验的上游 `agents/*.md` 生成，绑定关系与人格内容共用一份输入。每一行都绑定官方 `spawn` provider（`provider: spawn`）并声明子预设（`agentPreset: tavern-child-<agent>`）；行上不写 `persona` 与 `toolFilter`，0.2.2 对两者都会报错——身份与工具只存在于子预设里。
+组的委派行与子预设一起从经校验的上游 `agents/*.md` 生成，绑定关系与人格内容共用一份输入。每一行都绑定官方 `spawn` provider（`provider: spawn`）并声明子预设（`agentPreset: tavern-child-<agent>`）；行上不写 `persona` 与 `toolFilter`——dsh 在这两个字段上会报错；身份与工具只存在于子预设里。
 
-**四个 `Tavern child · *` 预设是内部子预设。** 宿主没有 hidden 字段，所以它们会出现在预设选择器里；它们只用于让委派行组合出子代理，不要给用户会话选用。`check-agent` 子预设是只读的（`tool-fs` 关闭 `write` 与 `edit`）；只有 `conversion-agent` 子预设带 shell 工具（`bash` / `pwsh`），供它的校验脚本使用。
+**四个 `Tavern child · *` 预设是内部子预设。** 宿主没有 hidden 字段，所以它们会出现在预设选择器里；它们只用于让委派行组合出子代理，不要给用户会话选用。`check-agent` 子预设是只读的（`tool-fs` 关闭 `write` 与 `edit`，`apply_patch` 也随之关闭）；只有 `conversion-agent` 子预设带 shell 工具（`bash` / `pwsh`），供它的校验脚本使用。
 
 **委派是异步的。** 委派工具立即返回 `{ kind: 'activation', name }`（子代理名称），子代理的最终答案稍后以父级的完成通知送达。依赖结果的步骤要等完成通知，不要从工具返回值里取答案。子预设带 `skill` 工具，需要 tavern 参考文档的子代理会按需加载；返回的 `resourceBase.path` 就是 `references/` 的目录基。
 
@@ -79,8 +79,8 @@ dsh plugin --profile <name> add file:<本检出的绝对路径>
 
 ## 要求
 
-- dsh `>=0.2.2-rc.3 <0.3.0-0`（Web profile 用 `@deepseek-ai/dsh-base` + `@deepseek-ai/dsh-web-app`），由 `engines.dsh` 声明。
-- Node `>=24.9.0`，与目标 dsh runtime 的最低要求一致。
+- dsh `>=0.3.0-rc.2 <0.4.0-0`（Web profile 用 `@deepseek-ai/dsh-base` + `@deepseek-ai/dsh-web-app`），由 `engines.dsh` 声明。
+- Node `>=24.22.3`，与目标 dsh runtime 的最低要求一致。
 
 ## 开发
 

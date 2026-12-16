@@ -34,9 +34,6 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
-            config:
-              # Set false to drop the apply_patch tool beside edit.
-              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:
@@ -134,8 +131,12 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: !!js "!ctx.get('profileContext')"
@@ -215,7 +216,7 @@
                     receipt (the child's name) immediately; the child's final
                     answer arrives later as a completion notification."
                   language: zh
-              # Stage plugin and project tooling only. Delegation is owned by dsh 0.2.2-rc.3:
+              # Stage plugin and project tooling only. Delegation is owned by dsh 0.3.0:
               # the rows below bind the official `spawn` provider and select an internal
               # child preset for each agent's persona and tool set.
               - id: tavern-stages
@@ -363,8 +364,6 @@
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
-              # Set false to drop the apply_patch tool beside edit.
-              applyPatch: false
               write: false
               edit: false
           - id: tool-fs-search
@@ -517,9 +516,6 @@
               maxBytes: 65536
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
-            config:
-              # Set false to drop the apply_patch tool beside edit.
-              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:
@@ -713,9 +709,6 @@
               maxBytes: 65536
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
-            config:
-              # Set false to drop the apply_patch tool beside edit.
-              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:
@@ -874,9 +867,6 @@
               maxBytes: 65536
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
-            config:
-              # Set false to drop the apply_patch tool beside edit.
-              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:

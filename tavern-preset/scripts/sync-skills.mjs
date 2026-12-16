@@ -19,7 +19,7 @@
 //                                  tavernForgeToCall turns every invocation into
 //                                  the `tavern_forge({ command, args })` form
 //   3. removeMisleadingScriptSentences — drop "scripts live here" lines
-//   4. rewriteDelegationSemantics — dsh 0.2.2 delegation is asynchronous:
+//   4. rewriteDelegationSemantics — dsh delegation is asynchronous:
 //                                  state the activation receipt + completion
 //                                  notification facts in the 子代理 sections
 //                                  only; conversion wording stays upstream
@@ -253,7 +253,7 @@ async function removeMisleadingScriptSentences() {
 }
 
 /**
- * dsh 0.2.2 delegation is asynchronous: a tool call returns an activation
+ * dsh delegation is asynchronous: a tool call returns an activation
  * receipt (the child's name) and the child's final answer arrives as the
  * parent's completion notification. The upstream 子代理 sections are
  * host-neutral, so they are rewritten here with those facts and dsh's prompt

@@ -52,8 +52,10 @@ import type { FsDirEntry, FsInfo, FsTarget, FsWriteOutcome, FsEditRequest } from
 import LlmRuntime, { LlmAdapter, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk } from '@deepseek-ai/dsh-llm'
 import * as Persona from '@deepseek-ai/dsh-persona'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import type { Session } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjection from '@deepseek-ai/dsh-session-projection'
 import SessionQuery from '@deepseek-ai/dsh-session-query'
 import * as JsonlPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
@@ -70,12 +72,13 @@ import * as SpawnInProcess from '@deepseek-ai/dsh-subagent-spawn-in-process'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
 import * as ToolBash from '@deepseek-ai/dsh-tool-bash'
+import * as ToolPwsh from '@deepseek-ai/dsh-tool-pwsh'
 import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import * as ToolFsSearch from '@deepseek-ai/dsh-tool-fs-search'
 import * as ToolSkill from '@deepseek-ai/dsh-tool-skill'
 import * as ToolSubagent from '@deepseek-ai/dsh-tool-subagent'
 import * as ToolSubagentControl from '@deepseek-ai/dsh-tool-subagent-control'
-import * as NativeExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import StageController from '@ai4rpg/dsh-stage-switch'
@@ -102,7 +105,7 @@ export const MOUNTED_ROW_IDS = ['persona', 'tool-fs', 'skill-filesystem', 'taver
  * {@link MOUNTED_ROW_IDS}).
  */
 export const CHILD_MOUNTED_ROW_IDS = [
-  'persona', 'tool-fs', 'tool-fs-search', 'skill-filesystem', 'tool-skill', 'tool-bash', 'tavern-mechanical-check',
+  'persona', 'tool-fs', 'tool-fs-search', 'skill-filesystem', 'tool-skill', 'tool-bash', 'tool-pwsh', 'tavern-mechanical-check',
 ] as const
 
 /** The tavern group's row id, the subtree carrying the stage machine. */
@@ -261,8 +264,9 @@ export function readPatchDeclaration(): PatchDeclaration {
 
 /**
  * Reduce one child declaration's plugin list to {@link CHILD_MOUNTED_ROW_IDS}.
- * `tool-bash` is kept only where the child declares it; the platform-disabled
- * `tool-pwsh` row is dropped rather than mounting a Windows-only tool.
+ * Both platform-gated shell rows are kept where the child declares them: the
+ * Loader evaluates their `!!js` `disabled` expressions and activates the one
+ * for the host platform.
  * @param row - a `preset-tavern-child-*` declaration row.
  * @returns the reduced declaration row.
  */
@@ -444,8 +448,49 @@ export class MemoryFs extends FileSystem {
     }
   }
 
-  override async patchText(): Promise<never> {
-    throw new Error('the composition harness does not support patchText')
+  override async patchText(
+    target: FsTarget,
+    hunks: readonly { lineNumber: number; context?: string; oldLines: string[]; newLines: string[]; isEndOfFile: boolean }[],
+    expected?: { version: FsVersion },
+  ) {
+    const info = await this.stat(target)
+    if (expected !== undefined && info?.version !== expected.version) throw new Error('patch has a stale version')
+    const before = await this.readText(target)
+    const original = before.split('\n')
+    if (original.at(-1) === '') original.pop()
+    const replacements: { start: number; oldLength: number; newLines: readonly string[] }[] = []
+    let cursor = 0
+    for (const hunk of hunks) {
+      if (hunk.context !== undefined) {
+        const found = original.findIndex((line, index) => index >= cursor && line === hunk.context)
+        if (found < 0) throw new Error(`patch context not found: ${hunk.context}`)
+        cursor = found + 1
+      }
+      if (hunk.oldLines.length === 0) {
+        replacements.push({ start: cursor, oldLength: 0, newLines: hunk.newLines })
+        continue
+      }
+      let found = -1
+      for (let index = cursor; index + hunk.oldLines.length <= original.length; index++) {
+        if (hunk.oldLines.every((line, offset) => original[index + offset] === line)) { found = index; break }
+      }
+      if (found < 0) throw new Error('patch hunk did not match')
+      replacements.push({ start: found, oldLength: hunk.oldLines.length, newLines: hunk.newLines })
+      cursor = found + hunk.oldLines.length
+    }
+    let lines = original
+    for (const replacement of replacements.sort((left, right) => right.start - left.start)) {
+      lines = [
+        ...lines.slice(0, replacement.start),
+        ...replacement.newLines,
+        ...lines.slice(replacement.start + replacement.oldLength),
+      ]
+    }
+    if (lines.at(-1) !== '') lines.push('')
+    const after = lines.join('\n')
+    this.files.set(target.displayPath, after)
+    this.generation++
+    return { before, after, version: FsVersion(`memory-${this.generation}`) }
   }
 
   override async deleteFile(): Promise<never> {
@@ -542,21 +587,22 @@ export interface Composition {
  */
 const HOST_ROWS: Row[] = [
   { id: 'llm', name: '@deepseek-ai/dsh-llm' },
-  { id: 'session', name: '@deepseek-ai/dsh-session' },
+  { id: 'session', name: '@deepseek-ai/dsh-session-store' },
+  { id: 'session-data-persisted', name: '@deepseek-ai/dsh-session-data-persisted' },
   { id: 'session-projection', name: '@deepseek-ai/dsh-session-projection' },
   { id: 'session-query', name: '@deepseek-ai/dsh-session-query' },
   { id: 'system-prompt', name: '@deepseek-ai/dsh-system-prompt' },
   { id: 'tools', name: '@deepseek-ai/dsh-tools' },
-  { id: 'tool-executor-native', name: '@deepseek-ai/dsh-tool-executor-native' },
+  { id: 'tool-registry-native', name: '@deepseek-ai/dsh-tool-registry-native' },
   { id: 'working-directory', name: '@deepseek-ai/dsh-working-directory', config: { defaultDirectory: tmpdir() } },
   { id: 'agents', name: '@deepseek-ai/dsh-agent' },
-  { id: 'agent-loop', name: '@deepseek-ai/dsh-agent-loop', config: { agents: [] } },
+  { id: 'agent-loop', name: '@deepseek-ai/dsh-agent-loop' },
   { id: 'token-meter', name: '@deepseek-ai/dsh-token-meter' },
   { id: 'skills', name: '@deepseek-ai/dsh-skill' },
   { id: 'shell-env', name: '@deepseek-ai/dsh-shell-env', config: {} },
   { id: 'subprocess', name: TEST_SUBPROCESS, config: {} },
   { id: 'shell', name: TEST_SHELL, config: {} },
-  // dsh 0.2.2's SubagentRuntime injects `workingDirectory`; the spawn provider
+  // dsh's SubagentRuntime injects `workingDirectory`; the spawn provider
   // is the official local backend the tavern delegation rows bind to.
   { id: 'subagents', name: '@deepseek-ai/dsh-subagent', config: {} },
   { id: 'subagent-spawn', name: '@deepseek-ai/dsh-subagent-spawn-in-process', config: {} },
@@ -567,12 +613,13 @@ const HOST_ROWS: Row[] = [
 /** Specifier → module, the Loader's module table for this composition. */
 const MODULES = new Map<string, unknown>([
   ['@deepseek-ai/dsh-llm', LlmRuntime],
-  ['@deepseek-ai/dsh-session', SessionStore],
+  ['@deepseek-ai/dsh-session-store', SessionStore],
+  ['@deepseek-ai/dsh-session-data-persisted', PersistedSessionDataService],
   ['@deepseek-ai/dsh-session-projection', SessionProjection],
   ['@deepseek-ai/dsh-session-query', SessionQuery],
   ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
   ['@deepseek-ai/dsh-tools', ToolRuntime],
-  ['@deepseek-ai/dsh-tool-executor-native', NativeExecutor],
+  ['@deepseek-ai/dsh-tool-registry-native', NativeRegistry],
   ['@deepseek-ai/dsh-working-directory', WorkingDirectory],
   ['@deepseek-ai/dsh-agent', AgentRegistry],
   ['@deepseek-ai/dsh-agent-loop', AgentLoop],
@@ -596,6 +643,7 @@ const MODULES = new Map<string, unknown>([
   ['@deepseek-ai/dsh-tool-fs-search', ToolFsSearch],
   ['@deepseek-ai/dsh-tool-skill', ToolSkill],
   ['@deepseek-ai/dsh-tool-bash', ToolBash],
+  ['@deepseek-ai/dsh-tool-pwsh', ToolPwsh],
   ['@deepseek-ai/dsh-tool-subagent', ToolSubagent],
   ['@deepseek-ai/dsh-tool-subagent-control', ToolSubagentControl],
   ['@ai4rpg/dsh-stage-switch', StageController],

@@ -48,7 +48,7 @@ jobs:
           {
             printf '%s\n\n' "@ai4rpg/dsh-tavern-preset@${version} — GitHub release tarball."
             printf -- '- SHA-256: `%s`\n' "$digest"
-            printf -- '- Requires dsh `>=0.2.2-rc.3 <0.3.0-0`.\n'
+            printf -- '- Requires dsh `>=0.3.0-rc.2 <0.4.0-0`.\n'
             printf -- '- This is a GitHub release asset, not an npm package.\n\n'
             printf 'Install into a command-line profile:\n\n'
             printf '```sh\n'

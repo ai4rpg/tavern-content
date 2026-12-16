@@ -64,7 +64,7 @@ describe('tavern-standard through the real loader', () => {
 
     // The resume contract: the mounted preset id is the declared one.
     expect(presetId).toBe(PRESET_ID)
-    // dsh 0.2.2 owns delegation: every tavern row binds this one provider.
+    // dsh owns delegation: every tavern row binds this one provider.
     expect(await waitForSpawnProvider(composition.ctx)).toBe('spawn')
   })
 
@@ -80,7 +80,7 @@ describe('tavern-standard through the real loader', () => {
     const request = composition.adapter.requests.at(-1)!
     const text = requestText(request)
     // The persona row is the shipped prose override (not the official base)
-    // and carries no `{{cwd}}` suffix: 0.2.2 interpolates strictly.
+    // and carries no `{{cwd}}` suffix: dsh interpolates strictly.
     expect(text).toContain('SillyTavern character cards')
     expect(text).not.toContain('Your working directory is')
     // A fresh session opens in route; stage-switch injected its instruction.
@@ -97,6 +97,7 @@ describe('tavern-standard through the real loader', () => {
     const tools = requestTools(request)
     expect(tools).toContain('goto_stage')
     expect(tools).toContain('tavern_forge')
+    expect(tools).toContain('apply_patch')
     for (const tool of DELEGATION_TOOLS) expect(tools).toContain(tool)
   })
 
@@ -196,7 +197,9 @@ describe('tavern child presets through delegation', () => {
         expect(listed.results).toHaveLength(1)
         const rows = listed.results[0]!.result
         if (rows.isError) throw new Error(JSON.stringify(rows))
-        expect(rows.value).toContainEqual(expect.objectContaining({ name: (result.value as { name: string }).name, status: 'inactive' }))
+        // dsh returns shared capacity beside the member list.
+        expect((rows.value as { agents: unknown[] }).agents)
+          .toContainEqual(expect.objectContaining({ name: (result.value as { name: string }).name, status: 'inactive' }))
       } finally { off(); offStart() }
     }
   })
@@ -231,7 +234,8 @@ describe('tavern child presets through delegation', () => {
       expect(listed.results).toHaveLength(1)
       const rows = listed.results[0]!.result
       if (rows.isError) throw new Error(JSON.stringify(rows))
-      expect(rows.value).toContainEqual(expect.objectContaining({ name: receipt.name, status: 'inactive' }))
+      expect((rows.value as { agents: unknown[] }).agents)
+        .toContainEqual(expect.objectContaining({ name: receipt.name, status: 'inactive' }))
     } finally { await resumed.dispose() }
   })
 
@@ -266,6 +270,7 @@ describe('tavern child presets through delegation', () => {
     const conversionText = requestText(conversion)
     expect(conversionText).toContain('# conversion-agent')
     const conversionTools = requestTools(conversion)
+    expect(conversionTools).toContain('apply_patch')
     // tool-bash is platform-gated: bash on POSIX, pwsh on Windows.
     expect(conversionTools.includes('bash') || conversionTools.includes('pwsh')).toBe(true)
 
@@ -277,6 +282,7 @@ describe('tavern child presets through delegation', () => {
       expect(requestText(request)).toContain(marker)
       const tools = requestTools(request)
       expect(tools, presetId).toContain('read')
+      expect(tools, presetId).toContain('apply_patch')
       expect(tools, presetId).not.toContain('goto_stage')
       expect(tools, presetId).not.toContain('tavern_forge')
       expect(tools, presetId).not.toContain('bash')

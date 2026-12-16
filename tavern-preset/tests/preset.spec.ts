@@ -133,7 +133,7 @@ describe('generated patch', () => {
     expect(declaration.config!.order).toBe(5)
   })
 
-  it('is the base composition minus tool-office with persona and skill-filesystem replaced', () => {
+  it('is the base composition with persona and skill-filesystem replaced', () => {
     const base = basePlugins()
     const [persona] = parse(readFileSync(join(repoRoot, 'persona.yml'), 'utf8'), {
       customTags: [JS_TAG],
@@ -142,20 +142,21 @@ describe('generated patch', () => {
     expect(generated).toEqual(persona)
 
     // Every other base row survives verbatim; skill-filesystem differs only by
-    // the added customSkillDirs entry, and tool-office is intentionally removed.
+    // the added customSkillDirs entry. The 0.3.0 base rows — including
+    // tool-document, tool-cordis, and tool-fs's apply_patch default — are kept.
     const mutated = new Set(['persona', 'skill-filesystem'])
-    const removed = new Set(['tool-office'])
     for (const row of base) {
-      if (mutated.has(String(row.id)) || removed.has(String(row.id))) continue
+      if (mutated.has(String(row.id))) continue
       expect(byId(plugins, String(row.id)), `base row ${row.id}`).toEqual(row)
     }
-    expect(plugins.some(row => row.id === 'tool-office')).toBe(false)
+    expect(byId(plugins, 'tool-document').name).toBe('@deepseek-ai/dsh-tool-document')
+    expect(byId(plugins, 'tool-cordis').name).toBe('@deepseek-ai/dsh-tool-cordis')
     // Native write feedback is independent of the stage group.
-    expect(plugins).toHaveLength(base.length - 1 + 2)
+    expect(plugins).toHaveLength(base.length + 2)
     expect(plugins.slice(-2).map(row => row.id)).toEqual(['tavern-mechanical-check', 'tavern'])
   })
 
-  it('keeps the rc.3 base migration and its permissions explicit', () => {
+  it('keeps the 0.3.0 base migration and its permissions explicit', () => {
     const delegation = byId(plugins, 'delegation').config as unknown as Row[]
     expect(delegation.map(row => row.id)).not.toContain('tool-subagent-list-agents')
     expect(JSON.stringify(plugins)).not.toContain('@deepseek-ai/dsh-tool-subagent-control/list-agents')
@@ -165,8 +166,16 @@ describe('generated patch', () => {
     expect(subagent).not.toHaveProperty('modelSelectionSettings')
     expect(byId(delegation, 'tool-subagent-control').config).toEqual({ interrupt: false })
     expect(byId(plugins, 'tool-plugin-manager').disabled).toBe("!ctx.get('profileContext')")
+    // 0.3.0 offers apply_patch beside edit by default (tool-fs.applyPatch
+    // follows edit): no preset row pins applyPatch explicitly. The main preset
+    // and writable children inherit that default; check-agent turns it off by
+    // turning write/edit off.
     for (const row of patch.insert.filter(row => row.id?.startsWith('preset-'))) {
-      expect(byId(pluginsOf(row), 'tool-fs').config!.applyPatch, String(row.id)).toBe(false)
+      const toolFs = byId(pluginsOf(row), 'tool-fs')
+      expect((toolFs.config as Record<string, unknown> | undefined)?.applyPatch, String(row.id)).toBeUndefined()
+      if (row.id === 'preset-tavern-child-check-agent') {
+        expect(toolFs.config, String(row.id)).toMatchObject({ write: false, edit: false })
+      }
     }
   })
 
@@ -235,7 +244,7 @@ describe('tavern group', () => {
           maxDepth: 'provider-managed',
         },
       })
-      // 0.2.2 rejects `persona`/`toolFilter` at mount and silently ignores the
+      // dsh rejects `persona`/`toolFilter` at mount and silently ignores the
       // two background keys; identity and tools belong to the child preset.
       for (const dead of ['persona', 'toolFilter', 'enableRunInBackground', 'backgroundMode']) {
         expect(toolRows[index]!.config).not.toHaveProperty(dead)
@@ -320,7 +329,7 @@ describe('child presets', () => {
           }
         }
         if (id === 'tool-fs' && agent.name === 'check-agent') {
-          expected.config = { ...expected.config, write: false, edit: false, applyPatch: false }
+          expected.config = { ...expected.config, write: false, edit: false }
         }
         expect(generated, `${agent.name} row ${id}`).toEqual(expected)
       }
@@ -395,22 +404,22 @@ describe('package metadata', () => {
       expect(spec, name).not.toMatch(/^(file|link|portal):/)
       expect(spec, name).toMatch(/^\^?\d+\.\d+\.\d+/)
     }
-    expect(pkg.dependencies['@ai4rpg/dsh-tavern-stages']).toBe('^0.3.0')
-    expect(pkg.devDependencies['@ai4rpg/dsh-tavern-stages']).toBe('^0.3.0')
-    expect(pkg.dependencies['@ai4rpg/dsh-stage-switch']).toBe('^0.2.2')
-    expect(pkg.devDependencies['@ai4rpg/dsh-stage-switch']).toBe('^0.2.2')
-    expect(pkg.dependencies['@ai4rpg/dsh-ui-sidebar-stage']).toMatch(/^\^0\.2\./)
+    expect(pkg.dependencies['@ai4rpg/dsh-tavern-stages']).toBe('^0.4.0')
+    expect(pkg.devDependencies['@ai4rpg/dsh-tavern-stages']).toBe('^0.4.0')
+    expect(pkg.dependencies['@ai4rpg/dsh-stage-switch']).toBe('^0.3.0')
+    expect(pkg.devDependencies['@ai4rpg/dsh-stage-switch']).toBe('^0.3.0')
+    expect(pkg.dependencies['@ai4rpg/dsh-ui-sidebar-stage']).toBe('^0.3.0')
     expect(pkg.dependencies).not.toHaveProperty('@ai4rpg/tavern-agents')
     expect(pkg.devDependencies).not.toHaveProperty('@ai4rpg/tavern-agents')
   })
 
-  it('requires dsh 0.2.2-rc.3 and its Node runtime minimum', () => {
-    expect(pkg.engines.dsh).toBe('>=0.2.2-rc.3 <0.3.0-0')
-    expect(pkg.engines.node).toBe('>=24.9.0')
+  it('requires dsh 0.3.0-rc.2 and its Node runtime minimum', () => {
+    expect(pkg.engines.dsh).toBe('>=0.3.0-rc.2 <0.4.0-0')
+    expect(pkg.engines.node).toBe('>=24.22.3')
     for (const [name, spec] of Object.entries(pkg.devDependencies)) {
-      if (name.startsWith('@deepseek-ai/dsh-')) expect(spec, name).toBe('^0.2.2-rc.3')
+      if (name.startsWith('@deepseek-ai/dsh-')) expect(spec, name).toBe('^0.3.0-rc.2')
     }
-    expect(pkg.devDependencies['@deepseek-ai/dsh-tool-executor-native']).toBe('^0.2.2-rc.3')
+    expect(pkg.devDependencies['@deepseek-ai/dsh-tool-registry-native']).toBe('^0.3.0-rc.2')
     expect(pkg.devDependencies).not.toHaveProperty('@deepseek-ai/dsh-subagent-in-process-driver')
   })
 

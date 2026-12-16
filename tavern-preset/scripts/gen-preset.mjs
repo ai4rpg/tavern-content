@@ -22,8 +22,11 @@
  *   4. one child preset per agent is appended: `tavern-child-<agent>` carries
  *      the agent body as its persona prefix and a narrow tool set derived from
  *      the same base rows (no stage, delegation, or planning rows);
- *   5. the rc.3 base's `tool-office` row is deleted (D5): this preset does not
- *      provide or promise Office/PDF document features;
+ *   5. the 0.3.0 base rows are kept verbatim: the preset inherits the base
+ *      `tool-document` and `tool-cordis` rows and the base `tool-fs` default
+ *      (`apply_patch` follows `edit`, so `apply_patch` is offered beside
+ *      `edit`; the read-only `check-agent` child turns it off by turning
+ *      `write`/`edit` off);
  *   6. the web-app bundle's `skill-office` row is disabled: the Office skills
  *      are host-plane rows outside the preset composition, so only an
  *      id-targeted disable keeps them out of a session using this preset.
@@ -103,8 +106,9 @@ const CHILD_BASE_ROW_IDS = [
 const CHILD_ROW_DELTAS = {
   // The conversion body runs `node scripts/validate-conversion-outline.mjs`.
   'conversion-agent': { extraRows: ['tool-bash', 'tool-pwsh'] },
-  // The reviewer reports; it never edits the manuscript.
-  'check-agent': { rowConfig: { 'tool-fs': { write: false, edit: false, applyPatch: false } } },
+  // The reviewer reports; it never edits the manuscript. Turning `edit` off
+  // also turns the derived `apply_patch` off.
+  'check-agent': { rowConfig: { 'tool-fs': { write: false, edit: false } } },
 }
 const childPresetId = agent => `${CHILD_PRESET_PREFIX}-${agent.name}`
 
@@ -176,12 +180,6 @@ function basePlugins() {
   if (plugins === undefined) {
     throw new Error(`gen-preset: ${BASE_PATCH} carries no ${BASE_PRESET_ROW_ID} row with config.plugins`)
   }
-  // D5: the rc.3 base adds tool-office; this preset intentionally keeps the
-  // minimal tool surface. A missing row is a base-contract change, not a reason
-  // to silently ship it.
-  const office = plugins.items.findIndex(row => row.get('id') === 'tool-office')
-  if (office < 0) throw new Error(`gen-preset: ${BASE_PATCH} carries no tool-office row to remove`)
-  plugins.items.splice(office, 1)
   return { base, plugins }
 }
 
@@ -306,12 +304,12 @@ function tavernGroup(agents) {
         id: 'tavern-stages',
         name: TAVERN_STAGES_PACKAGE,
         // Stage plugin + project tooling only. Delegation is owned by dsh
-        // 0.2.2-rc.3: the rows below bind the official `spawn` provider, and each
+        // 0.3.0: the rows below bind the official `spawn` provider, and each
         // child gets its persona and tools from its agentPreset preset.
       },
       // One delegation tool per agents/*.md. The agent body travels as the
       // child preset's persona prefix, never as row `persona`/`toolFilter`
-      // (0.2.2 rejects both). `agentOptions` stays unset so children inherit
+      // (dsh rejects both). `agentOptions` stays unset so children inherit
       // the parent session's provider/model route, reasoning effort,
       // output-token limit, and working directory.
       ...agents.map(agent => ({
@@ -340,7 +338,7 @@ async function generate() {
     ' plus this deployment\'s `language`; the delegation rows come from validated upstream agents.',
   ].join('\n')
   group.getIn(['config', 1]).commentBefore = [
-    ' Stage plugin and project tooling only. Delegation is owned by dsh 0.2.2-rc.3:',
+    ' Stage plugin and project tooling only. Delegation is owned by dsh 0.3.0:',
     ' the rows below bind the official `spawn` provider and select an internal',
     ' child preset for each agent\'s persona and tool set.',
   ].join('\n')

@@ -54,6 +54,7 @@ import '@deepseek-ai/cordis-plugin-include'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import AgentPreset from '@deepseek-ai/dsh-agent-preset'
 import AgentPresetRegistry, { auditRows } from '@deepseek-ai/dsh-agent-preset-registry'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjection from '@deepseek-ai/dsh-session-projection'
 import SkillRegistry, { type SkillDefinition, type SkillSummary } from '@deepseek-ai/dsh-skill'
 import * as SkillFilesystem from '@deepseek-ai/dsh-skill-filesystem'
@@ -80,6 +81,7 @@ const PATCH_FILE = 'cordis.patch.yml'
 /** The package the generated expression resolves against. */
 const SELF_PACKAGE = '@ai4rpg/dsh-tavern-preset'
 const SESSION_PROJECTION_PACKAGE = '@deepseek-ai/dsh-session-projection'
+const SESSION_DATA_PACKAGE = '@deepseek-ai/dsh-session-data-persisted'
 const AGENT_REGISTRY_PACKAGE = '@deepseek-ai/dsh-agent'
 const SKILL_REGISTRY_PACKAGE = '@deepseek-ai/dsh-skill'
 const PRESET_REGISTRY_PACKAGE = '@deepseek-ai/dsh-agent-preset-registry'
@@ -243,6 +245,7 @@ function composition(skillRow: YAMLMap, decoySkillsDir: string): string {
   const plugins = new YAMLSeq()
   plugins.add(skillRow)
   const doc = new Document([
+    { name: SESSION_DATA_PACKAGE },
     { name: SESSION_PROJECTION_PACKAGE },
     { name: AGENT_REGISTRY_PACKAGE },
     { name: SKILL_REGISTRY_PACKAGE },
@@ -322,6 +325,7 @@ export async function mountPresetSkillComposition(options: MountOptions = {}): P
     await ctx.plugin(Loader, {})
     ctx.loader.builtins.include = Include
     const modules = new Map<string, unknown>([
+      [SESSION_DATA_PACKAGE, PersistedSessionDataService],
       [SESSION_PROJECTION_PACKAGE, SessionProjection],
       [AGENT_REGISTRY_PACKAGE, AgentRegistry],
       [SKILL_REGISTRY_PACKAGE, SkillRegistry],

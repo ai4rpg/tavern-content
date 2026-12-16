@@ -35,15 +35,15 @@ The patch inserts a declaration whose `plugins` list **is** the official `standa
 |---|---|
 | Persona row replaced with `persona.yml` | Writing-oriented prose only; the mechanism stays the base's (the template leaves `complete` and `includeRuntimeContext` unset), so plan-mode sections and runtime contexts still render. |
 | `skill-filesystem` row gains `customSkillDirs` | A `!!js` expression resolved against the loader's `baseUrl` points at this package's own `skills/` directory, so the official skill catalog exposes the three tavern skills. |
-| Native mechanical checking is added | Writers receive a report after `write` / `edit`; the read-only reviewer gets the fixed `tavern_check` tool. The same skill-owned rules serve both; no registration/pack gate is added. |
+| Native mechanical checking is added | Writers receive a report after `write` / `edit` / `apply_patch`; the read-only reviewer gets the fixed `tavern_check` tool. The same skill-owned rules serve both; no registration/pack gate is added. |
 | The `tavern` group is appended | One `cordis:group` with `isolate: { stage: true }` (the stage service must not leak into the root realm): the stage-switch row (config = the plugin package's `tavernCardsStageConfig` + `language: zh`), the tavern-stages row, and one `tool-subagent-*` row per `agents/*.md`. |
 | Four `tavern-child-*` presets are appended | Each delegation row selects one through `agentPreset`; the child preset's persona is the agent body and its plugin list is the agent's narrow tool set (no stage, delegation, or planning rows). |
 
 For the checking workflow and manual fallback, see the skill's [composition reference](skills/tavern-cards/references/composition.md#自动检查与手动兜底). This integration requires the plugin's `mechanical-check` entry; a local checkout build alone does not update an installed profile.
 
-The group's delegation rows and child presets are generated together from validated upstream `agents/*.md`, so their bindings and persona content share one input. Every row binds the official `spawn` provider (`provider: spawn`) and names its child preset (`agentPreset: tavern-child-<agent>`); `persona` and `toolFilter` stay off the row, because 0.2.2 rejects both — identity and tools live in the child preset.
+The group's delegation rows and child presets are generated together from validated upstream `agents/*.md`, so their bindings and persona content share one input. Every row binds the official `spawn` provider (`provider: spawn`) and names its child preset (`agentPreset: tavern-child-<agent>`); `persona` and `toolFilter` stay off the row — dsh rejects both there; identity and tools live in the child preset.
 
-**The four `Tavern child · *` presets are internal.** They appear in the preset roster because the host has no hidden flag, but they exist only so the delegation rows can compose a child; do not select one for a user session. The `check-agent` child is read-only (`tool-fs` with `write` and `edit` off); only the `conversion-agent` child has shell tools (`bash` / `pwsh`) for its validation script.
+**The four `Tavern child · *` presets are internal.** They appear in the preset roster because the host has no hidden flag, but they exist only so the delegation rows can compose a child; do not select one for a user session. The `check-agent` child is read-only (`tool-fs` with `write` and `edit` off, which also turns `apply_patch` off); only the `conversion-agent` child has shell tools (`bash` / `pwsh`) for its validation script.
 
 **Delegation is asynchronous.** A delegation tool returns `{ kind: 'activation', name }` (the child's name) immediately; the child's final answer arrives later as the parent's completion notification. Steps that depend on the result wait for that notification instead of reading the tool's return value. Child presets carry the `skill` tool, so a child that needs the tavern reference documents loads them on demand; the returned `resourceBase.path` is the directory base for `references/`.
 
@@ -79,8 +79,8 @@ Remove or disable the four `tool-subagent-*` rows in the declared `tavern` group
 
 ## Requirements
 
-- dsh `>=0.2.2-rc.3 <0.3.0-0` (`@deepseek-ai/dsh-base` + `@deepseek-ai/dsh-web-app` for the Web profile), declared through `engines.dsh`.
-- Node `>=24.9.0`, matching the target dsh runtime minimum.
+- dsh `>=0.3.0-rc.2 <0.4.0-0` (`@deepseek-ai/dsh-base` + `@deepseek-ai/dsh-web-app` for the Web profile), declared through `engines.dsh`.
+- Node `>=24.22.3`, matching the target dsh runtime minimum.
 
 ## Develop
 
