@@ -10,7 +10,7 @@ The install adds the declared `tavern-standard` preset — the official `standar
 
 ## Requirements
 
-- `dsh` `>=0.3.0-rc.2 <0.4.0-0` — an installed CLI, or a dsh source checkout where you run the launcher through `pnpm dsh …`. The package declares this through `engines.dsh`, which dsh checks before loading it. The profile composes `dsh-base` + `dsh-web-app`, which provide the session, tool, skill, subagent, token-meter, and session-projection services the preset's rows resolve from.
+- `dsh` `>=0.4.0-rc.1 <0.5.0-0` — an installed CLI, or a dsh source checkout where you run the launcher through `pnpm dsh …`. The package declares this through `engines.dsh`, which dsh checks before loading it. The profile composes `dsh-base` + `dsh-web-app`, which provide the session, tool, skill, subagent, token-meter, and session-projection services the preset's rows resolve from.
 - Node.js `>=24.22.3` and `pnpm` on `PATH`: `dsh plugin` forwards to pnpm (`npm install -g pnpm`, or enable corepack). The official desktop client is the exception — it installs through its own bundled pnpm and dsh, so it needs neither of them on this machine.
 - Network access to the npm registry — the first command pulls dsh's own dependency tree into the profile.
 - This preset package is **not an npm package**: install it from the preset folder in a cloned content repo (below), or from a tagged GitHub release tarball. Its tavern plugins arrive from npm as dependencies. The generated patch already embeds the four persona bodies; installation needs neither an upstream checkout nor a persona source package.
@@ -28,7 +28,7 @@ From a dsh source checkout, prefix the launcher: `pnpm dsh plugin --profile web 
 - `web` is the profile the Web UI boots; use another profile name if that is where you want the preset. A profile that does not exist yet is created from the shipped template on first use.
 - The command installs the package with pnpm, selects its bundle layer in `dsh.profile.bundles`, and resolves its dependencies into the profile. That resolution is what lets the preset's rows load (`@ai4rpg/dsh-stage-switch`, `@ai4rpg/dsh-tavern-stages`, the four `@deepseek-ai/dsh-tool-subagent` delegation rows, and the four child preset declarations) and what puts `tavern-cards-forge` (the CLI behind `tavern_forge`) where the tool finds it.
 - Adding the tavern plugins by hand is unnecessary; the preset package is the single install path.
-- When no `dsh` is on `PATH`, the repo-root `install.sh` / `install.ps1` falls back to `npx -y @deepseek-ai/dsh@0.3.0-rc.2`; if one is already installed, check `dsh --version` first, because an older host rejects this preset's `engines.dsh`.
+- When no `dsh` is on `PATH`, the repo-root `install.sh` / `install.ps1` falls back to `npx -y @deepseek-ai/dsh@0.4.0-rc.1`; if one is already installed, check `dsh --version` first, because an older host rejects this preset's `engines.dsh`.
 - To make the tavern preset the default for new sessions, set `agent-presets.default: tavern-standard` in `settings.yaml` or on the Web settings page; that is a user-side choice.
 
 ### Install from a GitHub release (no clone)
@@ -36,7 +36,7 @@ From a dsh source checkout, prefix the launcher: `pnpm dsh plugin --profile web 
 Every `tavern-preset-v*` tag publishes a release carrying the packed preset and its `.sha256`. Use the version you want:
 
 ```sh
-dsh plugin --profile web add https://github.com/ai4rpg/tavern-content/releases/download/tavern-preset-v0.4.0/ai4rpg-dsh-tavern-preset-0.4.0.tgz
+dsh plugin --profile web add https://github.com/ai4rpg/tavern-content/releases/download/tavern-preset-v0.4.1/ai4rpg-dsh-tavern-preset-0.4.1.tgz
 ```
 
 Verify the download against the `.sha256` asset if you need to. The install is pinned to that URL: to upgrade, run the command with the newer release URL. The desktop client accepts the same URL through its bundled `dsh`.

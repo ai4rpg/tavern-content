@@ -79,7 +79,7 @@ dsh plugin --profile <name> add file:<本检出的绝对路径>
 
 ## 要求
 
-- dsh `>=0.3.0-rc.2 <0.4.0-0`（Web profile 用 `@deepseek-ai/dsh-base` + `@deepseek-ai/dsh-web-app`），由 `engines.dsh` 声明。
+- dsh `>=0.4.0-rc.1 <0.5.0-0`（Web profile 用 `@deepseek-ai/dsh-base` + `@deepseek-ai/dsh-web-app`），由 `engines.dsh` 声明。
 - Node `>=24.22.3`，与目标 dsh runtime 的最低要求一致。
 
 ## 开发

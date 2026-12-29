@@ -161,7 +161,7 @@ if ($env:DSH_CMD) {
   $DshArgs = @()
 } else {
   $DshExe = 'npx'
-  $DshArgs = @('-y', '@deepseek-ai/dsh@0.3.0-rc.2')
+  $DshArgs = @('-y', '@deepseek-ai/dsh@0.4.0-rc.1')
 }
 $DshText = (@($DshExe) + $DshArgs) -join ' '
 

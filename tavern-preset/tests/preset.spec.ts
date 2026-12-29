@@ -142,7 +142,7 @@ describe('generated patch', () => {
     expect(generated).toEqual(persona)
 
     // Every other base row survives verbatim; skill-filesystem differs only by
-    // the added customSkillDirs entry. The 0.3.0 base rows — including
+    // the added customSkillDirs entry. The 0.4.0 base rows — including
     // tool-document, tool-cordis, and tool-fs's apply_patch default — are kept.
     const mutated = new Set(['persona', 'skill-filesystem'])
     for (const row of base) {
@@ -156,17 +156,19 @@ describe('generated patch', () => {
     expect(plugins.slice(-2).map(row => row.id)).toEqual(['tavern-mechanical-check', 'tavern'])
   })
 
-  it('keeps the 0.3.0 base migration and its permissions explicit', () => {
-    const delegation = byId(plugins, 'delegation').config as unknown as Row[]
-    expect(delegation.map(row => row.id)).not.toContain('tool-subagent-list-agents')
+  it('keeps the 0.4.0 base migration and its permissions explicit', () => {
+    expect(plugins.some(row => row.id === 'delegation')).toBe(false)
+    expect(plugins.some(row => row.id === 'workflow-ptc' || row.id === 'tool-workflow')).toBe(false)
+    expect(byId(plugins, 'progress-updates').name).toBe('@deepseek-ai/dsh-progress-updates')
+    expect(plugins.some(row => row.id === 'tool-subagent-list-agents')).toBe(false)
     expect(JSON.stringify(plugins)).not.toContain('@deepseek-ai/dsh-tool-subagent-control/list-agents')
-    const subagent = byId(delegation, 'tool-subagent').config!
+    const subagent = byId(plugins, 'tool-subagent').config!
     expect(subagent.modelSelection).toBe(true)
     expect(subagent.modelDiscovery).toBe(true)
     expect(subagent).not.toHaveProperty('modelSelectionSettings')
-    expect(byId(delegation, 'tool-subagent-control').config).toEqual({ interrupt: false })
+    expect(byId(plugins, 'tool-subagent-control').config).toEqual({ interrupt: false })
     expect(byId(plugins, 'tool-plugin-manager').disabled).toBe("!ctx.get('profileContext')")
-    // 0.3.0 offers apply_patch beside edit by default (tool-fs.applyPatch
+    // 0.4.0 offers apply_patch beside edit by default (tool-fs.applyPatch
     // follows edit): no preset row pins applyPatch explicitly. The main preset
     // and writable children inherit that default; check-agent turns it off by
     // turning write/edit off.
@@ -379,6 +381,7 @@ describe('shipped skill bodies', () => {
 
 describe('package metadata', () => {
   const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) as {
+    version: string
     dependencies: Record<string, string>
     devDependencies: Record<string, string>
     engines: { dsh?: string, node?: string }
@@ -389,6 +392,7 @@ describe('package metadata', () => {
   }
 
   it('declares the bundle patch and carries no publish metadata', () => {
+    expect(pkg.version).toBe('0.4.1')
     expect(pkg.dsh.bundle.patch).toBe('./cordis.patch.yml')
     expect(pkg.publishConfig, 'this package is a local checkout, never published to npm').toBeUndefined()
     expect(pkg.files).toContain('cordis.patch.yml')
@@ -404,22 +408,22 @@ describe('package metadata', () => {
       expect(spec, name).not.toMatch(/^(file|link|portal):/)
       expect(spec, name).toMatch(/^\^?\d+\.\d+\.\d+/)
     }
-    expect(pkg.dependencies['@ai4rpg/dsh-tavern-stages']).toBe('^0.4.0')
-    expect(pkg.devDependencies['@ai4rpg/dsh-tavern-stages']).toBe('^0.4.0')
-    expect(pkg.dependencies['@ai4rpg/dsh-stage-switch']).toBe('^0.3.0')
-    expect(pkg.devDependencies['@ai4rpg/dsh-stage-switch']).toBe('^0.3.0')
-    expect(pkg.dependencies['@ai4rpg/dsh-ui-sidebar-stage']).toBe('^0.3.0')
+    expect(pkg.dependencies['@ai4rpg/dsh-tavern-stages']).toBe('^0.4.1')
+    expect(pkg.devDependencies['@ai4rpg/dsh-tavern-stages']).toBe('^0.4.1')
+    expect(pkg.dependencies['@ai4rpg/dsh-stage-switch']).toBe('^0.3.1')
+    expect(pkg.devDependencies['@ai4rpg/dsh-stage-switch']).toBe('^0.3.1')
+    expect(pkg.dependencies['@ai4rpg/dsh-ui-sidebar-stage']).toBe('^0.3.1')
     expect(pkg.dependencies).not.toHaveProperty('@ai4rpg/tavern-agents')
     expect(pkg.devDependencies).not.toHaveProperty('@ai4rpg/tavern-agents')
   })
 
-  it('requires dsh 0.3.0-rc.2 and its Node runtime minimum', () => {
-    expect(pkg.engines.dsh).toBe('>=0.3.0-rc.2 <0.4.0-0')
+  it('requires dsh 0.4.0-rc.1 and its Node runtime minimum', () => {
+    expect(pkg.engines.dsh).toBe('>=0.4.0-rc.1 <0.5.0-0')
     expect(pkg.engines.node).toBe('>=24.22.3')
     for (const [name, spec] of Object.entries(pkg.devDependencies)) {
-      if (name.startsWith('@deepseek-ai/dsh-')) expect(spec, name).toBe('^0.3.0-rc.2')
+      if (name.startsWith('@deepseek-ai/dsh-')) expect(spec, name).toBe('^0.4.0-rc.1')
     }
-    expect(pkg.devDependencies['@deepseek-ai/dsh-tool-registry-native']).toBe('^0.3.0-rc.2')
+    expect(pkg.devDependencies['@deepseek-ai/dsh-tool-registry-native']).toBe('^0.4.0-rc.1')
     expect(pkg.devDependencies).not.toHaveProperty('@deepseek-ai/dsh-subagent-in-process-driver')
   })
 

@@ -79,7 +79,7 @@ Remove or disable the four `tool-subagent-*` rows in the declared `tavern` group
 
 ## Requirements
 
-- dsh `>=0.3.0-rc.2 <0.4.0-0` (`@deepseek-ai/dsh-base` + `@deepseek-ai/dsh-web-app` for the Web profile), declared through `engines.dsh`.
+- dsh `>=0.4.0-rc.1 <0.5.0-0` (`@deepseek-ai/dsh-base` + `@deepseek-ai/dsh-web-app` for the Web profile), declared through `engines.dsh`.
 - Node `>=24.22.3`, matching the target dsh runtime minimum.
 
 ## Develop

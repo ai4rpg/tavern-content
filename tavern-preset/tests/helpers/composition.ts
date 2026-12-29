@@ -114,17 +114,16 @@ export const TAVERN_ROW_ID = 'tavern'
 /**
  * The base composition's delegation-control row, mounted alone.
  *
- * The full `delegation` group also carries the generic `tool-subagent`,
- * fork, and workflow rows, which need services this harness does not mount.
- * The control row is enough to exercise `list_agents`/`send_message` over the
- * four tavern delegation tools, and mirrors the production preset scope.
+ * The base also carries the generic `tool-subagent` and `tool-subagent-fork`
+ * rows, which need services this harness does not mount. The control row is
+ * enough to exercise `list_agents`/`send_message` over the four tavern
+ * delegation tools, and mirrors the production preset scope. dsh 0.4 flattens
+ * the former `delegation` group, so the row sits at the top level.
  * @param plugins - the declaration's plugin rows.
  * @returns the control row, or undefined when the base stops declaring it.
  */
 export function mountedDelegationControl(plugins: readonly Row[]): Row | undefined {
-  const group = plugins.find(row => row.id === 'delegation')
-  const children = (group?.config ?? []) as Row[]
-  const control = children.find(row => row.id === 'tool-subagent-control')
+  const control = plugins.find(row => row.id === 'tool-subagent-control')
   return control === undefined ? undefined : structuredClone(control)
 }
 
@@ -678,9 +677,9 @@ export async function loadComposition(files: Record<string, string> = {}, option
 
   const { row, plugins } = readPatchDeclaration()
   const mounted = mountedPluginRows(plugins)
-  // The production base mounts the delegation group beside this preset; the
-  // harness mounts only its control row so list_agents has the same scoped
-  // tool the real profile exposes.
+  // The production base mounts the delegation control row beside this preset; the
+  // harness mounts only that row so list_agents has the same scoped tool the
+  // real profile exposes.
   const delegationControl = mountedDelegationControl(plugins)
   if (delegationControl !== undefined) mounted.push(delegationControl)
   const hostRows: Row[] = [...HOST_ROWS, {

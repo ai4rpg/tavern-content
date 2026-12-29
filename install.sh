@@ -211,7 +211,7 @@ if [ -n "${DSH_CMD:-}" ]; then
 elif command -v dsh >/dev/null 2>&1; then
   DSH=(dsh)
 else
-  DSH=(npx -y @deepseek-ai/dsh@0.3.0-rc.2)
+  DSH=(npx -y @deepseek-ai/dsh@0.4.0-rc.1)
 fi
 
 # ---- 卸载模式 -------------------------------------------------------------

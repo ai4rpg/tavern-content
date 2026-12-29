@@ -10,7 +10,7 @@
 
 ## 前置要求
 
-- `dsh` `>=0.3.0-rc.2 <0.4.0-0`——已安装的 CLI，或一个 dsh 源码检出（在检出里用 `pnpm dsh …` 调启动器）。本包通过 `engines.dsh` 声明该范围，dsh 在加载前会检查。profile 组合 `dsh-base` + `dsh-web-app`，预设各行解析所需的 session、工具、技能、子代理、token-meter 与 `session-projection` 服务由它们提供。
+- `dsh` `>=0.4.0-rc.1 <0.5.0-0`——已安装的 CLI，或一个 dsh 源码检出（在检出里用 `pnpm dsh …` 调启动器）。本包通过 `engines.dsh` 声明该范围，dsh 在加载前会检查。profile 组合 `dsh-base` + `dsh-web-app`，预设各行解析所需的 session、工具、技能、子代理、token-meter 与 `session-projection` 服务由它们提供。
 - Node.js `>=24.22.3`，且 `pnpm` 在 `PATH` 上：`dsh plugin` 会转发给 pnpm（`npm install -g pnpm`，或启用 corepack）。官方桌面端例外——它用应用自带的 pnpm 与 dsh 安装，本机两样都可以没有。
 - 能访问 npm registry——首条命令会把 dsh 自己的依赖树拉进 profile。
 - 本预设包**不是 npm 包**：可以从克隆的内容仓里的预设文件夹安装（见下），也可以装某个 tag 的 GitHub release tarball。它的 tavern 插件作为依赖从 npm 到达。生成补丁已经内嵌四份人格正文；安装不需要上游检出或人格源包。
@@ -28,7 +28,7 @@ dsh plugin --profile web add file:<tavern-content 克隆里 tavern-preset 的绝
 - `web` 是 Web UI 启动的 profile；想装到别处就把名字换掉。尚不存在的 profile 会在首次使用时按随附模板创建。
 - 该命令用 pnpm 安装本包、把它选进 `dsh.profile.bundles` 的 bundle 层，并把它的依赖解析进 profile。正是这份解析让预设的各行得以加载（`@ai4rpg/dsh-stage-switch`、`@ai4rpg/dsh-tavern-stages`、四个 `@deepseek-ai/dsh-tool-subagent` 委派行与四个子预设声明），也让 `tavern_forge` 背后的 `tavern-cards-forge` 落在工具找得到的位置。
 - tavern 插件无需手动 add；本包是唯一安装路径。
-- `PATH` 上没有 `dsh` 时，仓库根的 `install.sh` / `install.ps1` 回退到 `npx -y @deepseek-ai/dsh@0.3.0-rc.2`；若本机已装 `dsh`，先核对 `dsh --version`——较旧的宿主会被本预设的 `engines.dsh` 拒绝。
+- `PATH` 上没有 `dsh` 时，仓库根的 `install.sh` / `install.ps1` 回退到 `npx -y @deepseek-ai/dsh@0.4.0-rc.1`；若本机已装 `dsh`，先核对 `dsh --version`——较旧的宿主会被本预设的 `engines.dsh` 拒绝。
 - 想让新会话默认用 tavern 预设，在 `settings.yaml` 或 Web 设置页里设 `agent-presets.default: tavern-standard`；这是用户侧选择。
 
 ### 从 GitHub release 安装（不用克隆）
@@ -36,7 +36,7 @@ dsh plugin --profile web add file:<tavern-content 克隆里 tavern-preset 的绝
 每个 `tavern-preset-v*` tag 都会生成一个 release，附带打包好的预设与 `.sha256`。把版本换成你要的：
 
 ```sh
-dsh plugin --profile web add https://github.com/ai4rpg/tavern-content/releases/download/tavern-preset-v0.4.0/ai4rpg-dsh-tavern-preset-0.4.0.tgz
+dsh plugin --profile web add https://github.com/ai4rpg/tavern-content/releases/download/tavern-preset-v0.4.1/ai4rpg-dsh-tavern-preset-0.4.1.tgz
 ```
 
 需要的话先对照 `.sha256` 资产校验下载。安装会钉在这个 URL 上：升级时用新 release 的 URL 再执行一次。桌面端可以用自带 `dsh` 走同一个 URL。
